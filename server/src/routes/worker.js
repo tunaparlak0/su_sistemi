@@ -1,11 +1,11 @@
 const workerController = require('../controllers/worker.controller');
-const adminAuth = require('../middlewares/adminAuth');
+const authorize = require('../middlewares/authorize');
 
 async function workerRoutes(fastify, options) {
-  fastify.post('/', { preHandler: [adminAuth(['SUPERADMIN', 'IT', 'ADMIN'])] }, workerController.createWorker);
-  fastify.get('/', { preHandler: [adminAuth(['SUPERADMIN', 'IT', 'ADMIN'])] }, workerController.getAllWorkers);
-  fastify.put('/:id', { preHandler: [adminAuth(['SUPERADMIN', 'IT', 'ADMIN'])] }, workerController.updateWorker);
-  fastify.get('/logs', { preHandler: [adminAuth(['SUPERADMIN', 'IT'])] }, workerController.getWorkerLogs);
+  fastify.post('/', { preHandler: [authorize('WORKER_MANAGE')] }, workerController.createWorker);
+  fastify.get('/', { preHandler: [authorize('WORKER_MANAGE')] }, workerController.getAllWorkers);
+  fastify.put('/:id', { preHandler: [authorize('WORKER_MANAGE')] }, workerController.updateWorker);
+  fastify.get('/logs', { preHandler: [authorize('LOG_VIEW')] }, workerController.getWorkerLogs);
 }
 
 module.exports = workerRoutes;

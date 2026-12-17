@@ -34,7 +34,7 @@ export default function InvoiceModal({ selectedInvoice, onClose }) {
           <div className="flex justify-between">
             <span className="text-slate-500 font-medium">Abone Ad Soyad:</span>
             <span className="font-bold text-slate-800">
-              {selectedInvoice.subscription?.owners?.[0] ? `${selectedInvoice.subscription.owners[0].name} ${selectedInvoice.subscription.owners[0].surname}` : "Bilinmiyor"}
+              {selectedInvoice.subscription?.owner ? `${selectedInvoice.subscription.owner.name} ${selectedInvoice.subscription.owner.surname}` : "Bilinmiyor"}
             </span>
           </div>
           <div className="flex justify-between">

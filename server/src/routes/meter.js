@@ -1,9 +1,9 @@
 const meterController = require('../controllers/meter.controller');
-const adminAuth = require('../middlewares/adminAuth');
+const authorize = require('../middlewares/authorize');
 
 async function meterRoutes(fastify, options) {
-  fastify.post('/', { preHandler: [adminAuth(['SUPERADMIN', 'ADMIN', 'WORKER'])] }, meterController.createMeter);
-  fastify.get('/', { preHandler: [adminAuth(['SUPERADMIN', 'ADMIN', 'WORKER'])] }, meterController.getAllMeters);
+  fastify.post('/', { preHandler: [authorize('METER_CREATE')] }, meterController.createMeter);
+  fastify.get('/', { preHandler: [authorize('METER_VIEW')] }, meterController.getAllMeters);
 }
 
 module.exports = meterRoutes;

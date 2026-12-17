@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { ShieldCheck, ArrowLeft, Lock, CheckCircle2 } from 'lucide-react';
 import Footer from '../components/Footer';
 import PaymentForm from '../components/PaymentForm';
+import { getInvoiceDetailApi, payInvoiceApi } from '../services/api';
 
 export default function Payment() {
   const { id } = useParams();
@@ -15,10 +16,7 @@ export default function Payment() {
   useEffect(() => {
     const fetchInvoiceDetail = async () => {
       try {
-        const res = await fetch(`http://localhost:3000/invoices/detail/${id}`);
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || "Fatura bilgileri alınamadı.");
-        setInvoice(data);
+        setInvoice(await getInvoiceDetailApi(id));
       } catch (err) {
         setError(err.message);
       } finally {
@@ -31,13 +29,7 @@ export default function Payment() {
 
   const executePayment = async () => {
     try {
-      const res = await fetch(`http://localhost:3000/invoices/${id}/pay`, {
-        method: 'PATCH'
-      });
-      const data = await res.json();
-
-      if (!res.ok) throw new Error(data.error || "Ödeme işlenemedi.");
-
+      await payInvoiceApi(id);
       alert("Ödeme başarıyla gerçekleştirildi! Teşekkür ederiz.");
       navigate('/fatura-goruntuleme');
     } catch (err) {

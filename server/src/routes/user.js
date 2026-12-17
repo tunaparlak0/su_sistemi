@@ -1,8 +1,8 @@
 const userController = require('../controllers/user.controller');
-const adminAuth = require('../middlewares/adminAuth');
+const authorize = require('../middlewares/authorize');
 
 async function userRoutes(fastify, options) {
-  fastify.get('/', { preHandler: [adminAuth(['SUPERADMIN', 'ADMIN', 'IT'])] }, userController.getUsers);
+  fastify.get('/', { preHandler: [authorize('USER_VIEW')] }, userController.getUsers);
 }
 
 module.exports = userRoutes;

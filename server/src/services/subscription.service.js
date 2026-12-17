@@ -38,13 +38,12 @@ const applySubscription = async (data) => {
       status: "PENDING",
       type: meterType || "EV" 
     },
-    include: { owners: true, meter: true }
+    include: { owner: true, meter: true }
   });
 
   // 1. SubscriptionLog: Yeni Başvuru / Başlangıç Logu
   await prisma.subscriptionLog.create({
     data: {
-      meterNo: existingSub.meterId || '',
       action: "NEW_START",
       userId: newUser.id,
       subscriptionId: subscriptionId,
@@ -60,14 +59,14 @@ const applySubscription = async (data) => {
 
 const getAllSubscriptions = async () => {
   return await prisma.subscription.findMany({
-    include: { owners: true, meter: true }
+    include: { owner: true, meter: true }
   });
 };
 
 const approveSubscription = async (subscriptionId, performedByWorkerId) => {
   const existingSub = await prisma.subscription.findUnique({
     where: { id: subscriptionId },
-    include: { owners: true, meter: true }
+    include: { owner: true, meter: true }
   });
 
   if (!existingSub) {
@@ -76,8 +75,8 @@ const approveSubscription = async (subscriptionId, performedByWorkerId) => {
 
   const updatedSubscription = await prisma.subscription.update({
     where: { id: subscriptionId },
-    data: { status: "ACTIVE" },
-    include: { owners: true, meter: true }
+    data: { status: "ACTIVE", startDate: new Date() },
+    include: { owner: true, meter: true }
   });
 
   // WorkerLog Kaydı
@@ -92,12 +91,10 @@ const approveSubscription = async (subscriptionId, performedByWorkerId) => {
   }
 
   // 2. SubscriptionLog: Abonelik Onay / Aktifleşme Logu
-  const primaryOwner = existingSub.owners[0];
   await prisma.subscriptionLog.create({
     data: {
-      meterNo: existingSub.meterId || '',
       action: "APPROVED",
-      userId: primaryOwner ? primaryOwner.id : null,
+      userId: existingSub.owner?.id ?? null,
       subscriptionId: subscriptionId,
       meterId: existingSub.meterId || null
     }
@@ -109,15 +106,15 @@ const approveSubscription = async (subscriptionId, performedByWorkerId) => {
 const cancelSubscription = async (subscriptionId, idNo) => {
   const sub = await prisma.subscription.findUnique({
     where: { id: subscriptionId },
-    include: { owners: true, meter: true }
+    include: { owner: true, meter: true }
   });
 
   if (!sub) {
     throw new Error("Belirtilen numaraya ait abonelik bulunamadı.");
   }
 
-  const owner = sub.owners.find(o => o.idNo === idNo || o.taxNo === idNo);
-  if (!owner) {
+  const owner = sub.owner;
+  if (!idNo || !owner || (owner.idNo !== idNo && owner.taxNo !== idNo)) {
     throw new Error("Girilen T.C. Kimlik / Vergi Numarası bu aboneliğin sahibi ile eşleşmiyor!");
   }
 
@@ -139,7 +136,6 @@ const cancelSubscription = async (subscriptionId, idNo) => {
   //3. SubscriptionLog: İptal Edildi Logu
   await prisma.subscriptionLog.create({
     data: {
-      meterNo: sub.meterId || '',
       action: "CANCELLED",
       userId: owner.id,
       subscriptionId: subscriptionId,
@@ -153,25 +149,37 @@ const cancelSubscription = async (subscriptionId, idNo) => {
 const updateContactInfo = async (subscriptionId, idNo, mail, telephone) => {
   const sub = await prisma.subscription.findUnique({
     where: { id: subscriptionId },
-    include: { owners: true }
+    include: { owner: true }
   });
 
   if (!sub) {
     throw new Error("Abonelik bulunamadı.");
   }
 
-  const owner = sub.owners.find(o => o.idNo === idNo || o.taxNo === idNo);
-  if (!owner) {
+  const owner = sub.owner;
+  if (!idNo || !owner || (owner.idNo !== idNo && owner.taxNo !== idNo)) {
     throw new Error("Girilen kimlik numarası bu aboneliğin sahibiyle eşleşmiyor.");
   }
 
-  return await prisma.user.update({
+  const updatedUser = await prisma.user.update({
     where: { id: owner.id },
     data: {
       ...(mail && { mail }),
       ...(telephone && { telephone })
     }
   });
+
+  // SubscriptionLog: İletişim Bilgisi Güncelleme Logu
+  await prisma.subscriptionLog.create({
+    data: {
+      action: "CONTACT_UPDATED",
+      userId: owner.id,
+      subscriptionId: subscriptionId,
+      meterId: sub.meterId || null
+    }
+  });
+
+  return updatedUser;
 };
 
 const getSubscriptionLogs = async () => {

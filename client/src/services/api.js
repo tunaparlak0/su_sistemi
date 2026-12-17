@@ -1,115 +1,74 @@
-const API_URL = "http://localhost:3000";
+import { getToken, clearSession } from '../utils/auth';
 
-const getAuthHeaders = (hasBody = false) => {
+const API_URL = import.meta.env.VITE_API_URL || "http://localhost:3000";
+
+// Tüm istekler buradan geçer: JSON gövde, token başlığı ve hata mesajı tek yerde ele alınır
+async function request(endpoint, { method = 'GET', body } = {}) {
   const headers = {};
-  if (hasBody) {
-    headers['Content-Type'] = 'application/json';
-  }
-  
-  const token = localStorage.getItem('token');
-  if (token) {
-    headers['Authorization'] = `Bearer ${token}`;
-  }
-  return headers;
-};
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
 
-async function request(endpoint, options = {}) {
+  const token = getToken();
+  if (token) headers['Authorization'] = `Bearer ${token}`;
+
+  let response;
   try {
-    const response = await fetch(`${API_URL}${endpoint}`, options);
-    
-    let result;
-    const contentType = response.headers.get("content-type");
-    if (contentType && contentType.includes("application/json")) {
-      result = await response.json();
-    } else {
-      result = {};
-    }
-
-    if (!response.ok) {
-      throw new Error(result.error || result.message || "İşlem gerçekleştirilemedi.");
-    }
-
-    return result;
+    response = await fetch(`${API_URL}${endpoint}`, {
+      method,
+      headers,
+      body: body !== undefined ? JSON.stringify(body) : undefined
+    });
   } catch (err) {
-    // 📌 Burada orijinal hatayı 'cause' olarak ekliyoruz ki linter / modern JS uyarı vermesin
-    if (err.message === "Failed to fetch" || err.name === "TypeError") {
-      throw new Error("Sunucuya şu anda ulaşılamıyor. Lütfen daha sonra tekrar deneyin.", { cause: err });
+    throw new Error("Sunucuya şu anda ulaşılamıyor. Lütfen daha sonra tekrar deneyin.", { cause: err });
+  }
+
+  const contentType = response.headers.get("content-type") || '';
+  const result = contentType.includes("application/json") ? await response.json() : {};
+
+  if (!response.ok) {
+    // Oturum düştüyse (süre doldu, hesap pasife alındı) arayüz giriş sayfasına döner
+    if (response.status === 401 && token) {
+      clearSession();
+      window.dispatchEvent(new Event('auth:expired'));
     }
-    throw new Error(err.message, { cause: err });
+    throw new Error(result.error || result.message || "İşlem gerçekleştirilemedi.");
   }
-}
-export const postSubscription = async (data) => {
-  return request('/subscriptions', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(data),
-  });
-};
 
-export const adminLoginApi = async (credentials) => {
-  const result = await request('/admin-login-secret', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(credentials),
-  });
-  
-  if (result.token) {
-    localStorage.setItem('token', result.token);
-    localStorage.setItem('userRole', result.user?.role || 'SUPERADMIN');
-  }
   return result;
-};
+}
 
-export const createWorkerApi = async (formData) => {
-  return request('/workers', {
-    method: 'POST',
-    headers: getAuthHeaders(true),
-    body: JSON.stringify(formData),
-  });
-};
+const toList = (result, key) => (Array.isArray(result) ? result : result?.[key] || []);
 
-export const getUsersApi = async () => {
-  const result = await request('/users', {
-    method: 'GET',
-    headers: getAuthHeaders(false),
-  });
-  return Array.isArray(result) ? result : result.users || [];
-};
+// Oturum
+export const loginApi = (credentials) => request('/admin-login-secret', { method: 'POST', body: credentials });
+export const getMeApi = () => request('/auth/me');
 
-export const getWorkersApi = async () => {
-  const result = await request('/workers', {
-    method: 'GET',
-    headers: getAuthHeaders(false),
-  });
-  return Array.isArray(result) ? result : result.workers || [];
-};
+// Yetkiler (sadece SUPERADMIN)
+export const getPermissionsApi = () => request('/permissions');
+export const updatePermissionsApi = (matrix) => request('/permissions', { method: 'PUT', body: { matrix } });
 
-export const updateWorkerApi = async (workerId, editFormData) => {
-  return request(`/workers/${workerId}`, {
-    method: 'PUT',
-    headers: getAuthHeaders(true),
-    body: JSON.stringify(editFormData),
-  });
-};
+// Personel
+export const getWorkersApi = async () => toList(await request('/workers'), 'workers');
+export const createWorkerApi = (data) => request('/workers', { method: 'POST', body: data });
+export const updateWorkerApi = (workerId, data) => request(`/workers/${encodeURIComponent(workerId)}`, { method: 'PUT', body: data });
+export const getWorkerLogsApi = () => request('/workers/logs');
 
-export const createInvoiceApi = async (invoiceData) => {
-  return request('/invoices', {
-    method: 'POST',
-    headers: getAuthHeaders(true),
-    body: JSON.stringify(invoiceData),
-  });
-};
+// Kullanıcılar
+export const getUsersApi = async () => toList(await request('/users'), 'users');
 
-export const getSubscriptionsApi = async () => {
-  return request('/subscriptions', {
-    method: 'GET',
-    headers: getAuthHeaders(false),
-  });
-};
+// Abonelik
+export const postSubscription = (data) => request('/subscriptions', { method: 'POST', body: data });
+export const getSubscriptionsApi = async () => toList(await request('/subscriptions'), 'subscriptions');
+export const approveSubscriptionApi = (id) => request(`/subscriptions/approve/${encodeURIComponent(id)}`, { method: 'POST' });
+export const cancelSubscriptionApi = (data) => request('/subscriptions/cancel', { method: 'POST', body: data });
+export const updateContactApi = (data) => request('/subscriptions/update-contact', { method: 'POST', body: data });
+export const getSubscriptionLogsApi = () => request('/subscriptions/logs');
+export const getSubscriptionLogsByIdApi = (id) => request(`/subscriptions/logs/${encodeURIComponent(id)}`);
 
-export const approveSubscriptionApi = async (id) => {
-  return request(`/subscriptions/approve/${id}`, {
-    method: 'POST',
-    headers: getAuthHeaders(false),
-  });
-};
+// Sayaç
+export const getMetersApi = () => request('/meters');
+
+// Fatura
+export const createInvoiceApi = (data) => request('/invoices', { method: 'POST', body: data });
+export const getInvoicesApi = (subscriptionId) => request(`/invoices/${encodeURIComponent(subscriptionId)}`);
+export const getInvoiceDetailApi = (id) => request(`/invoices/detail/${encodeURIComponent(id)}`);
+export const payInvoiceApi = (id) => request(`/invoices/${encodeURIComponent(id)}/pay`, { method: 'PATCH' });

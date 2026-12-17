@@ -1,13 +1,22 @@
 import { Navigate } from 'react-router-dom';
+import { useAuth } from '../auth/useAuth';
+import { StatePanel } from './ui/Feedback';
 
-export default function ProtectedRoute({ children }) {
-  const token = localStorage.getItem('token');
+// permission / superAdminOnly verilmezse sadece giriş yapmış olmak yeterlidir
+export default function ProtectedRoute({ permission, superAdminOnly, children }) {
+  const { user, loading, canAccess } = useAuth();
 
-  // Eğer token yoksa, kullanıcıyı giriş sayfasına yönlendir
-  if (!token) {
+  if (loading) {
+    return <div className="min-h-screen bg-slate-100 p-10"><StatePanel>Oturum doğrulanıyor...</StatePanel></div>;
+  }
+
+  if (!user) {
     return <Navigate to="/admin-login" replace />;
   }
 
-  // Eğer token varsa, istenen sayfayı (children) göster
+  if (!canAccess({ permission, superAdminOnly })) {
+    return <Navigate to="/admin-panel" replace />;
+  }
+
   return children;
 }

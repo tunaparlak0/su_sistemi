@@ -1,3 +1,5 @@
+const crypto = require('crypto');
+
 const formatMeterNo = (number) => {
     return String(number).padStart(6, '0');
 };
@@ -12,7 +14,7 @@ const generateWorkerId = (name, surname) => {
     if (!str) return '';
     return str
       .trim()
-      .normalize("NFD") // Harfler ile aksanlarını ayırır (Örn: ş -> s + çengel)
+      .normalize("NFD") // Harfler ile aksanlarını ayırır
       .replace(/[\u0300-\u036f]/g, "") // Aksan işaretlerini siler
       .replace(/ı/g, 'i') 
       .replace(/İ/g, 'I'); 
@@ -23,12 +25,18 @@ const generateWorkerId = (name, surname) => {
 
   const firstInitial = cleanName ? cleanName.charAt(0).toUpperCase() : 'W';
   const lastInitial = cleanSurname ? cleanSurname.charAt(0).toUpperCase() : 'K';
-  const randomDigits = Math.floor(1000 + Math.random() * 9000); // 4 basamaklı rastgele sayı
-  
+  const randomDigits = crypto.randomInt(1000, 10000); // 4 basamaklı rastgele sayı
+
   return `${firstInitial}${lastInitial}${randomDigits}`;
 };
 const generateRandomPassword = () => {
-  // 8 haneli rastgele harf ve sayı karışımı token
-  return Math.random().toString(36).substring(2, 10).toUpperCase();
+  // 12 haneli rastgele harf ve sayı (karışabilecek 0/O, 1/I/L hariç).
+  // Math.random tahmin edilebilir olduğu için kriptografik rastgelelik kullanıyoruz
+  const alphabet = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  let password = '';
+  for (let i = 0; i < 12; i++) {
+    password += alphabet[crypto.randomInt(alphabet.length)];
+  }
+  return password;
 };
 module.exports = { formatMeterNo, generateSubscriptionId, generateWorkerId, generateRandomPassword };

@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { UserX, Edit3, CheckCircle2 } from 'lucide-react';
-
-const API_URL = "http://localhost:3000";
+import { cancelSubscriptionApi, updateContactApi } from '../services/api';
 
 export default function SubscriptionForm() {
   const [activeTab, setActiveTab] = useState('iptal'); // 'iptal', 'guncelle'
@@ -26,33 +25,12 @@ export default function SubscriptionForm() {
     setErrorMessage('');
 
     try {
-      let endpoint = '';
-      let payload = {};
-
+      const { subscriptionId, idNo } = formData;
       if (activeTab === 'iptal') {
-        endpoint = `${API_URL}/subscriptions/cancel`;
-        payload = {
-          subscriptionId: formData.subscriptionId,
-          idNo: formData.idNo
-        };
-      } else if (activeTab === 'guncelle') {
-        endpoint = `${API_URL}/subscriptions/update-contact`;
-        payload = {
-          subscriptionId: formData.subscriptionId,
-          idNo: formData.idNo,
-          telephone: formData.newPhone,
-          mail: formData.newEmail
-        };
+        await cancelSubscriptionApi({ subscriptionId, idNo });
+      } else {
+        await updateContactApi({ subscriptionId, idNo, telephone: formData.newPhone, mail: formData.newEmail });
       }
-
-      const res = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
-
-      const result = await res.json();
-      if (!res.ok) throw new Error(result.error || "İşlem başarısız.");
 
       setIsSubmitted(true);
       setTimeout(() => {

@@ -8,29 +8,29 @@ datasource db {
 }
 
 model Subscription {
-  id             String    @id // idGenerator ile kendin vereceksin (örn: sub_xxxx)
-  status         String    @default("NULL") // NULL, PENDING , ACTIVE , PASSIVE
-  startDate      DateTime? @default(now())
-  type           String?    // "EV" , "KOY" , "KURUMSAL"
-  meterId        String?
-  meter          Meter?    @relation(fields: [meterId], references: [meterNo])
-  owners         User[]    
-  invoices       Invoice[]
-  logs           SubscriptionLog[]
+  id        String            @id // idGenerator
+  status    String            @default("NULL") // NULL, PENDING, ACTIVE, CANCELLED
+  startDate DateTime? // abonelik onaylandığında doldurulur
+  type      String? // "EV" , "KOY" , "KURUMSAL"
+  meterId   String?
+  meter     Meter?            @relation(fields: [meterId], references: [meterNo])
+  owner     User? // User.subscriptionId unique olduğu için bir aboneliğin en fazla bir sahibi olur
+  invoices  Invoice[]
+  logs      SubscriptionLog[]
 }
 
 model User {
-  id             String        @id @default(uuid())
-  idNo           String?       
-  taxNo          String?
-  name           String
-  surname        String
-  telephone      String?       
-  mail           String        
-  
+  id        String  @id @default(uuid())
+  idNo      String?
+  taxNo     String?
+  name      String
+  surname   String
+  telephone String?
+  mail      String
+
   // User bir aboneliğe bağlı olabilir, ama zorunlu değil.
-  subscription   Subscription? @relation(fields: [subscriptionId], references: [id])
-  subscriptionId String?       @unique  
+  subscription   Subscription?     @relation(fields: [subscriptionId], references: [id])
+  subscriptionId String?           @unique
   worker         Worker?
   logs           SubscriptionLog[]
 }
@@ -43,43 +43,63 @@ model Invoice {
   taxRate        Decimal
   invoiceDate    DateTime     @default(now())
   isPaid         Boolean      @default(false) // Ödendi mi? (True / False)
+  paidAt         DateTime? // Ödeme tarihi
   dueDate        DateTime
   subscription   Subscription @relation(fields: [subscriptionId], references: [id])
   subscriptionId String
+
+  @@index([subscriptionId])
 }
+
 model Worker {
-  id        String   @unique
-  role      String   @default("WORKER") // ADMIN, WORKER, IT, NULL, SUPERADMIN
-  status    String   @default("ACTIVE") //ACTIVE veya PASSIVE
-  password  String   
-  user      User     @relation(fields: [userId], references: [id])
-  userId    String   @unique
+  id        String      @id
+  role      String      @default("NULL") // NULL, WORKER, IT, ADMIN, SUPERADMIN
+  status    String      @default("ACTIVE") // ACTIVE veya INACTIVE
+  password  String
+  createdAt DateTime    @default(now())
+  user      User        @relation(fields: [userId], references: [id])
+  userId    String      @unique
   logs      WorkerLog[]
 }
 
 model WorkerLog {
   id          String   @id @default(uuid())
-  action      String   // Örn: sayaç okuma, abonelik onay, personel oluşturma
-  description String?  // Yapılan işlemin detay metni (Örn: "000001 numaralı sayacın okuması yapıldı.")
+  action      String // Örn: sayaç okuma, abonelik onay, personel oluşturma
+  description String? // Yapılan işlemin detay metni (Örn: "000001 numaralı sayacın okuması yapıldı.")
   createdAt   DateTime @default(now())
   workerId    String
   worker      Worker   @relation(fields: [workerId], references: [id])
+
+  @@index([workerId])
+  @@index([createdAt])
 }
+
 model SubscriptionLog {
-  id             String       @id @default(uuid())
-  meterNo        String       
-  action         String       // "TRANSFER", "NEW_START", "CANCELLED"
-  changedAt      DateTime     @default(now())
+  id             String        @id @default(uuid())
+  action         String // "NEW_START", "APPROVED", "CANCELLED", "CONTACT_UPDATED", "INVOICE_PAID"
+  changedAt      DateTime      @default(now())
   userId         String?
-  user           User?        @relation(fields: [userId], references: [id])  
+  user           User?         @relation(fields: [userId], references: [id])
   subscriptionId String?
   subscription   Subscription? @relation(fields: [subscriptionId], references: [id])
   meterId        String?
   meter          Meter?        @relation(fields: [meterId], references: [meterNo], onDelete: SetNull)
+
+  @@index([subscriptionId])
+  @@index([meterId])
+  @@index([changedAt])
 }
+
 model Meter {
-  meterNo        String            @id  //abone nosu gibi bir şey olucak
-  address        String
-  subscriptions  Subscription[]    
-  logs           SubscriptionLog[]
+  meterNo       String            @id //abone nosu gibi bir şey olucak
+  address       String
+  subscriptions Subscription[]
+  logs          SubscriptionLog[]
+}
+
+model RolePermission {
+  role       String // ADMIN, IT, WORKER (SUPERADMIN her yetkiye sahiptir)
+  permission String // src/config/permissions.js içindeki anahtarlar
+
+  @@id([role, permission])
 }

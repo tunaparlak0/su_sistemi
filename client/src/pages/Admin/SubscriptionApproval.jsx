@@ -1,185 +1,100 @@
-import { useEffect, useState, useCallback } from 'react';
-import { CheckCircle2, FileText, User, X } from 'lucide-react';
+import { useState } from 'react';
+import { CheckCircle2, FileText, User } from 'lucide-react';
 import { getSubscriptionsApi, approveSubscriptionApi } from '../../services/api';
-import Footer from '../../components/Footer';
-import AdminHeader from '../../components/AdminHeader';
+import useFetch from '../../hooks/useFetch';
+import AdminLayout from '../../components/AdminLayout';
+import PageHeader from '../../components/ui/PageHeader';
+import Modal from '../../components/ui/Modal';
+import { Alert, StatePanel } from '../../components/ui/Feedback';
+
+const fetchPending = async () => (await getSubscriptionsApi()).filter((sub) => sub.status === 'PENDING');
+
 export default function SubscriptionApproval() {
-  const [subs, setSubs] = useState([]);
+  const { data, loading, error, reload } = useFetch(fetchPending);
   const [selectedSub, setSelectedSub] = useState(null);
-  const [errorMessage, setErrorMessage] = useState('');
-  const [loading, setLoading] = useState(true);
+  const subs = data || [];
 
-  const fetchSubscriptions = useCallback(async () => {
-    try {
-      setLoading(true);
-      const data = await getSubscriptionsApi();
-      
-      // Sadece PENDING (bekleyen) abonelikleri filtreleyelim
-      const pendingList = Array.isArray(data) 
-        ? data.filter(sub => sub.status === 'PENDING') 
-        : (data.subscriptions || []).filter(sub => sub.status === 'PENDING');
-
-      setSubs(pendingList);
-    } catch (error) {
-      console.error("Veri çekme hatası:", error);
-      setErrorMessage(error.message);
-      setSubs([]);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    let isMounted = true;
-
-    async function loadData() {
-      try {
-        setLoading(true);
-        const data = await getSubscriptionsApi();
-        
-        if (isMounted) {
-          const pendingList = Array.isArray(data) 
-            ? data.filter(sub => sub.status === 'PENDING') 
-            : (data.subscriptions || []).filter(sub => sub.status === 'PENDING');
-
-          setSubs(pendingList);
-        }
-      } catch (error) {
-        console.error("Veri çekme hatası:", error);
-        if (isMounted) {
-          setErrorMessage(error.message);
-          setSubs([]);
-        }
-      } finally {
-        if (isMounted) {
-          setLoading(false);
-        }
-      }
-    }
-
-    loadData();
-
-    return () => {
-      isMounted = false;
-    };
-  }, []); // Boş bağımlılık dizisi sayesinde sayfa ilk açıldığında bir kez güvenle çalışır
   const handleApprove = async (id) => {
     try {
       await approveSubscriptionApi(id);
       alert("Abonelik başarıyla onaylandı!");
-      fetchSubscriptions(); // Listeyi yenile
+      reload();
     } catch (err) {
       alert(err.message);
     }
   };
 
-  const openDetails = (sub) => {
-    setSelectedSub(sub);
-  };
+  const owner = selectedSub?.owner;
 
   return (
-    <div className="min-h-screen bg-slate-100 flex flex-col justify-between">
-      <div>
-        <AdminHeader/>
+    <AdminLayout>
+      <PageHeader
+        icon={CheckCircle2}
+        color="emerald"
+        title="Bekleyen Abonelik Başvuruları"
+        description="Onay bekleyen su aboneliği başvurularını inceleyin"
+        statLabel="Bekleyen Başvuru"
+        statValue={subs.length}
+      />
 
-        <div className="max-w-6xl mx-auto px-6 py-10">
-          <div className="flex items-center justify-between mb-8">
-            <div className="flex items-center gap-3">
-              <div className="p-3 bg-emerald-50 rounded-xl border border-emerald-100">
-                <CheckCircle2 className="text-emerald-600" size={28} />
+      <Alert>{error}</Alert>
+
+      {loading ? (
+        <StatePanel>Başvurular yükleniyor...</StatePanel>
+      ) : subs.length === 0 ? (
+        <StatePanel muted>Onay bekleyen abonelik başvurusu bulunmuyor.</StatePanel>
+      ) : (
+        <div className="grid gap-4">
+          {subs.map((sub) => {
+            const applicant = sub.owner;
+            return (
+              <div key={sub.id} className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 flex justify-between items-center hover:shadow-md transition-shadow">
+                <div>
+                  <p className="font-bold text-slate-900 flex items-center gap-2">
+                    <FileText size={16} className="text-emerald-600" /> Abonelik No: {sub.id}
+                  </p>
+                  <p className="text-sm text-slate-500 mt-1">
+                    Başvuran: <span className="font-semibold text-slate-700">{applicant ? `${applicant.name} ${applicant.surname}` : 'Bilinmiyor'}</span>
+                  </p>
+                </div>
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => setSelectedSub(sub)}
+                    className="bg-slate-100 hover:bg-slate-200 text-slate-700 px-4 py-2 rounded-xl text-sm font-semibold transition-colors border border-slate-200"
+                  >
+                    Detay
+                  </button>
+                  <button
+                    onClick={() => handleApprove(sub.id)}
+                    className="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl text-sm font-semibold transition-colors shadow-sm"
+                  >
+                    Onayla
+                  </button>
+                </div>
               </div>
-              <div>
-                <h1 className="text-2xl font-bold text-slate-900">Bekleyen Abonelik Başvuruları</h1>
-                <p className="text-sm text-slate-500">Onay bekleyen su aboneliği başvurularını inceleyin</p>
-              </div>
-            </div>
-            
-            <div className="text-sm font-medium text-slate-600 bg-white px-4 py-2 rounded-xl border border-slate-200 shadow-sm">
-              Bekleyen Başvuru: <span className="font-bold text-emerald-600">{subs.length}</span>
-            </div>
-          </div>
-
-          {errorMessage && (
-            <div className="mb-6 p-4 bg-red-50 text-red-700 rounded-xl text-sm font-medium border border-red-200 shadow-sm">
-              {errorMessage}
-            </div>
-          )}
-
-          {loading ? (
-            <div className="text-center py-20 bg-white rounded-2xl border border-slate-200 shadow-sm">
-              <p className="text-slate-500 font-medium">Başvurular yükleniyor...</p>
-            </div>
-          ) : subs.length === 0 ? (
-            <div className="text-center py-20 bg-white rounded-2xl border border-slate-200 shadow-sm">
-              <p className="text-slate-400 font-medium">Onay bekleyen abonelik başvurusu bulunmuyor.</p>
-            </div>
-          ) : (
-            <div className="grid gap-4">
-              {subs.map((sub) => {
-                const owner = sub.owners?.[0];
-                return (
-                  <div key={sub.id} className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 flex justify-between items-center hover:shadow-md transition-shadow">
-                    <div>
-                      <p className="font-bold text-slate-900 flex items-center gap-2">
-                        <FileText size={16} className="text-emerald-600" /> Abonelik No: {sub.id}
-                      </p>
-                      <p className="text-sm text-slate-500 mt-1">
-                        Başvuran: <span className="font-semibold text-slate-700">{owner ? `${owner.name} ${owner.surname}` : 'Bilinmiyor'}</span>
-                      </p>
-                    </div>
-                    <div className="flex gap-2">
-                      <button 
-                        onClick={() => openDetails(sub)} 
-                        className="bg-slate-100 hover:bg-slate-200 text-slate-700 px-4 py-2 rounded-xl text-sm font-semibold transition-colors border border-slate-200"
-                      >
-                        Detay
-                      </button>
-                      <button 
-                        onClick={() => handleApprove(sub.id)} 
-                        className="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl text-sm font-semibold transition-colors shadow-sm"
-                      >
-                        Onayla
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      </div>
-
-      {selectedSub && (
-        <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-          <div className="bg-white p-8 rounded-2xl max-w-md w-full shadow-xl border border-slate-200 relative">
-            <button onClick={() => setSelectedSub(null)} className="absolute top-4 right-4 text-slate-400 hover:text-slate-600">
-              <X size={20} />
-            </button>
-
-            <h2 className="text-xl font-bold text-slate-900 mb-4 flex items-center gap-2">
-              <User size={20} className="text-emerald-600" /> Başvuru Detayları
-            </h2>
-            
-            <div className="space-y-3 text-sm text-slate-600 bg-slate-50 p-4 rounded-xl border border-slate-100">
-              <p><strong>Abonelik ID:</strong> {selectedSub.id}</p>
-              <p><strong>İsim Soyisim:</strong> {selectedSub.owners?.[0]?.name} {selectedSub.owners?.[0]?.surname || '-'}</p>
-              <p><strong>TC/ID No:</strong> {selectedSub.owners?.[0]?.idNo || 'Belirtilmemiş'}</p>
-              <p><strong>E-posta:</strong> {selectedSub.owners?.[0]?.mail || '-'}</p>
-              <p><strong>Telefon:</strong> {selectedSub.owners?.[0]?.telephone || '-'}</p>
-              <p><strong>Sayaç ID:</strong> {selectedSub.meterId || 'Atanmamış'}</p>
-            </div>
-
-            <button 
-              onClick={() => setSelectedSub(null)} 
-              className="mt-6 w-full bg-slate-200 hover:bg-slate-300 text-slate-700 py-2.5 rounded-xl text-sm font-bold transition-colors"
-            >
-              Kapat
-            </button>
-          </div>
+            );
+          })}
         </div>
       )}
 
-      <Footer/>
-    </div>
+      {selectedSub && (
+        <Modal title="Başvuru Detayları" icon={User} onClose={() => setSelectedSub(null)}>
+          <div className="space-y-3 text-sm text-slate-600 bg-slate-50 p-4 rounded-xl border border-slate-100">
+            <p><strong>Abonelik ID:</strong> {selectedSub.id}</p>
+            <p><strong>İsim Soyisim:</strong> {owner ? `${owner.name} ${owner.surname}` : '-'}</p>
+            <p><strong>TC/ID No:</strong> {owner?.idNo || 'Belirtilmemiş'}</p>
+            <p><strong>E-posta:</strong> {owner?.mail || '-'}</p>
+            <p><strong>Telefon:</strong> {owner?.telephone || '-'}</p>
+            <p><strong>Sayaç ID:</strong> {selectedSub.meterId || 'Atanmamış'}</p>
+          </div>
+          <button
+            onClick={() => setSelectedSub(null)}
+            className="mt-6 w-full bg-slate-200 hover:bg-slate-300 text-slate-700 py-2.5 rounded-xl text-sm font-bold transition-colors"
+          >
+            Kapat
+          </button>
+        </Modal>
+      )}
+    </AdminLayout>
   );
 }

@@ -7,7 +7,7 @@ const getInvoicesBySubscriptionId = async (subscriptionId) => {
       subscription: {
         include: {
           meter: true,   
-          owners: true   
+          owner: true   
         }
       }
     },
@@ -24,7 +24,7 @@ const getInvoiceById = async (invoiceId) => {
       subscription: {
         include: {
           meter: true,
-          owners: true
+          owner: true
         }
       }
     }
@@ -41,8 +41,7 @@ const createInvoice = async (data, workerId) => {
   const { subscriptionId, usedWater } = data;
 
   const subscription = await prisma.subscription.findUnique({
-    where: { id: subscriptionId },
-    include: { meter: true }
+    where: { id: subscriptionId }
   });
 
   if (!subscription) {
@@ -53,7 +52,7 @@ const createInvoice = async (data, workerId) => {
     throw new Error("Bu abonelik aktif durumda değil.");
   }
 
-  const tariffType = subscription.type || subscription.meter?.type || "EV";
+  const tariffType = subscription.type || "EV";
 
   let unitPrice = 10; 
   let taxRate = 0.10; 
@@ -112,10 +111,21 @@ const payInvoice = async (invoiceId) => {
     throw new Error("Bu fatura zaten daha önce ödenmiştir.");
   }
 
-  return await prisma.invoice.update({
+  const paidInvoice = await prisma.invoice.update({
     where: { id: invoiceId },
-    data: { isPaid: true }
+    data: { isPaid: true, paidAt: new Date() }
   });
+
+  // SubscriptionLog: Fatura Ödeme Logu
+  await prisma.subscriptionLog.create({
+    data: {
+      action: "INVOICE_PAID",
+      subscriptionId: invoice.subscriptionId,
+      meterId: invoice.subscription.meterId || null
+    }
+  });
+
+  return paidInvoice;
 };
 
 module.exports = { getInvoicesBySubscriptionId, createInvoice, payInvoice, getInvoiceById };

@@ -3,6 +3,7 @@ import { Search } from 'lucide-react';
 import Header from '../components/Header';
 import Footer from '../components/Footer';
 import InvoiceModal from '../components/InvoiceModal';
+import { getInvoicesApi } from '../services/api';
 
 export default function Invoices() {
   const [subId, setSubId] = useState('');
@@ -17,16 +18,14 @@ export default function Invoices() {
     if (!subId) return;
     
     try {
-      const res = await fetch(`http://localhost:3000/invoices/${subId}`);
-      const data = await res.json();
-      
-      if (!res.ok || data.length === 0) {
+      const data = await getInvoicesApi(subId);
+      if (data.length === 0) {
         setMessage("Bu abonelik numarasına ait fatura bulunamadı.");
       } else {
         setInvoices(data);
       }
-    } catch {
-      setMessage("Sistem hatası: Sunucuya ulaşılamıyor.");
+    } catch (err) {
+      setMessage(err.message);
     }
   };
 

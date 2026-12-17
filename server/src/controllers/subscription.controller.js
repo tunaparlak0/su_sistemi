@@ -1,4 +1,5 @@
 const subscriptionService = require('../services/subscription.service');
+const { sendError } = require('../utils/errors');
 
 const applySubscription = async (req,res) => {
   try {
@@ -26,7 +27,7 @@ const applySubscription = async (req,res) => {
       data: result
     });
   } catch (error) {
-    return res.code(400).send({ error: error.message });
+    return sendError(res, error, 400);
   }
 };
 
@@ -35,7 +36,7 @@ const getAllSubscriptions = async (req, res) => {
     const subs = await subscriptionService.getAllSubscriptions();
     return res.code(200).send(subs);
   } catch (error) {
-    return res.code(500).send({ error: error.message });
+    return sendError(res, error, 500);
   }
 };
 
@@ -47,14 +48,14 @@ const approveSubscription = async (req, res) => {
       return res.code(400).send({ error: "Abonelik ID parametresi eksik." });
     }
 
-    const result = await subscriptionService.approveSubscription(id);
+    const result = await subscriptionService.approveSubscription(id, req.user.id);
 
     return res.code(200).send({
       message: "Abonelik başarıyla onaylandı.",
       data: result
     });
   } catch (error) {
-    return res.code(400).send({ error: error.message });
+    return sendError(res, error, 400);
   }
 };
 const cancelSubscription = async (req, res) => {
@@ -63,7 +64,7 @@ const cancelSubscription = async (req, res) => {
     const result = await subscriptionService.cancelSubscription(subscriptionId, idNo);
     return res.code(200).send({ message: "Abonelik başarıyla iptal edildi.", data: result });
   } catch (error) {
-    return res.code(400).send({ error: error.message });
+    return sendError(res, error, 400);
   }
 };
 
@@ -73,7 +74,7 @@ const updateContactInfo = async (req, res) => {
     const result = await subscriptionService.updateContactInfo(subscriptionId, idNo, mail, telephone);
     return res.code(200).send({ message: "Bilgileriniz başarıyla güncellendi.", data: result });
   } catch (error) {
-    return res.code(400).send({ error: error.message });
+    return sendError(res, error, 400);
   }
 };
 const getSubscriptionLogs = async (req, res) => {
@@ -81,7 +82,7 @@ const getSubscriptionLogs = async (req, res) => {
     const logs = await subscriptionService.getSubscriptionLogs();
     return res.code(200).send(logs);
   } catch (error) {
-    return res.code(500).send({ error: error.message });
+    return sendError(res, error, 500);
   }
 };
 const getLogsBySubscriptionId = async (req, res) => {
@@ -90,7 +91,7 @@ const getLogsBySubscriptionId = async (req, res) => {
     const logs = await subscriptionService.getLogsBySubscriptionId(id);
     return res.code(200).send(logs);
   } catch (error) {
-    return res.code(500).send({ error: error.message });
+    return sendError(res, error, 500);
   }
 };
 module.exports = { applySubscription, getAllSubscriptions, approveSubscription, cancelSubscription, updateContactInfo, getSubscriptionLogs, getLogsBySubscriptionId };

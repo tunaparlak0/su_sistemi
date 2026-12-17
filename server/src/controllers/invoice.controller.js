@@ -1,4 +1,5 @@
 const invoiceService = require('../services/invoice.service');
+const { sendError } = require('../utils/errors');
 
 const getInvoices = async (req, res) => {
   try {
@@ -11,7 +12,7 @@ const getInvoices = async (req, res) => {
     const invoices = await invoiceService.getInvoicesBySubscriptionId(subscriptionId);
     return res.code(200).send(invoices);
   } catch (error) {
-    return res.code(500).send({ error: error.message });
+    return sendError(res, error, 500);
   }
 };
 
@@ -21,7 +22,7 @@ const payInvoice = async (req, res) => {
     const updatedInvoice = await invoiceService.payInvoice(id);
     return res.code(200).send({ message: "Fatura başarıyla ödendi.", data: updatedInvoice });
   } catch (error) {
-    return res.code(400).send({ error: error.message });
+    return sendError(res, error, 400);
   }
 };
 
@@ -44,7 +45,7 @@ const createInvoice = async (req, res) => {
     });
   } catch (error) {
     console.error("Fatura Oluşturma Hatası:", error.message);
-    return res.code(400).send({ error: error.message });
+    return sendError(res, error, 400);
   }
 };
 
@@ -54,7 +55,7 @@ const getInvoiceById = async (req, res) => {
     const invoice = await invoiceService.getInvoiceById(id);
     return res.code(200).send(invoice);
   } catch (error) {
-    return res.code(404).send({ error: error.message });
+    return sendError(res, error, 404);
   }
 };
 
